@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Development project for the Solar Tracker script mod.
+
+    Space Engineers compiles the mod itself from midspace.SolarTracker\Data\Scripts when a world loads,
+    so this project is only for editing with IntelliSense and for catching compile and whitelist errors
+    before starting the game. It sits outside the mod folder on purpose: bin\ and obj\ (which contain
+    generated .cs files) must never end up inside Data\Scripts, or the game will try to compile them.
+
+    Build:   dotnet build
+    If the game is not in the default Steam folder:
+             dotnet build -p:SpaceEngineersBin64="D:\SteamLibrary\steamapps\common\SpaceEngineers\Bin64"
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <!-- The game compiles mods as C# 6. Newer syntax (out var, pattern matching, tuples...) will fail in game. -->
+    <LangVersion>6</LangVersion>
+    <OutputType>Library</OutputType>
+    <AssemblyName>midspace.SolarTracker</AssemblyName>
+    <RootNamespace>midspace.SolarTracker</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <SpaceEngineersBin64 Condition="'$(SpaceEngineersBin64)' == ''">C:\Program Files (x86)\Steam\steamapps\common\SpaceEngineers\Bin64</SpaceEngineersBin64>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="midspace.SolarTracker\Data\Scripts\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets the project build on any machine with the .NET SDK. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- The whitelist analyzer needs a newer C# compiler than some SDKs ship with. -->
+    <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="4.12.0" PrivateAssets="all" />
+    <!-- Reports anything outside the Space Engineers mod whitelist as a build error. Update it after game patches. -->
+    <PackageReference Include="Mal.Mdk2.ModAnalyzers" Version="2.2.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Sandbox.Common"><HintPath>$(SpaceEngineersBin64)\Sandbox.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sandbox.Game"><HintPath>$(SpaceEngineersBin64)\Sandbox.Game.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SpaceEngineers.Game"><HintPath>$(SpaceEngineersBin64)\SpaceEngineers.Game.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SpaceEngineers.ObjectBuilders"><HintPath>$(SpaceEngineersBin64)\SpaceEngineers.ObjectBuilders.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VRage"><HintPath>$(SpaceEngineersBin64)\VRage.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VRage.Game"><HintPath>$(SpaceEngineersBin64)\VRage.Game.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VRage.Library"><HintPath>$(SpaceEngineersBin64)\VRage.Library.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VRage.Math"><HintPath>$(SpaceEngineersBin64)\VRage.Math.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

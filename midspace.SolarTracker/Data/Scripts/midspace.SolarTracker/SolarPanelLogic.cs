@@ -1,208 +1,80 @@
 namespace midspace.SolarTracker
 {
     using System;
-    using System.Collections.Generic;
     using System.Text.RegularExpressions;
 
     using Sandbox.Common.ObjectBuilders;
-    using Sandbox.Definitions;
     using Sandbox.ModAPI;
     using VRage.Game.Components;
-    using VRage.Game.ModAPI;
     using VRage.ModAPI;
     using VRage.ObjectBuilders;
     using VRageMath;
-    using IMySolarPanel = SpaceEngineers.Game.ModAPI.Ingame.IMySolarPanel;
 
+    /// <summary>
+    /// Solar panel helper: put "Az:0 El:0" in a solar panel's name and, while "Show on HUD" is ticked,
+    /// the numbers are updated with the sun's azimuth and elevation relative to the panel.
+    /// </summary>
+    /// <remarks>
+    /// The original also had an unfinished "/AR" (auto rotate) option. It never moved anything and its block
+    /// casts would throw on current versions, so it was removed. Use the Sun Sensor block for tracking.
+    /// </remarks>
     [MyEntityComponentDescriptor(typeof(MyObjectBuilder_SolarPanel), false)]
     public class SolarPanelLogic : MyGameLogicComponent
     {
-        #region fields
+        private static readonly Regex AzimuthPattern = new Regex(@"(?<A>(.*\s{1,}|^)Az:)(?<B>[+-]?((\d+(\.\d*)?)|(\.\d+)))(?<C>(\s{1,}.*|$))", RegexOptions.IgnoreCase);
+        private static readonly Regex ElevationPattern = new Regex(@"(?<A>(.*\s{1,}|^)El:)(?<B>[+-]?((\d+(\.\d*)?)|(\.\d+)))(?<C>(\s{1,}.*|$))", RegexOptions.IgnoreCase);
 
-        private MyObjectBuilder_EntityBase _objectBuilder;
-        private bool _isInitilized;
-        private bool _ignoreNameChange;
-        private bool _autoRotate;
-        private IMySolarPanel _solarPanelEntity;
-        //private string _info = "";
-        //private IMyMotorStator motorBase1;
-        private IMyMotorStator _motorBase2;
-
-        #endregion
+        private IMyTerminalBlock _solarPanel;
 
         public override void Init(MyObjectBuilder_EntityBase objectBuilder)
         {
-            _objectBuilder = objectBuilder;
-            this.NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
-            this.NeedsUpdate |= MyEntityUpdateEnum.EACH_100TH_FRAME;
-
-            if (!_isInitilized)
-            {
-                // Use this space to hook up events. NOT TO PROCESS ANYTHING.
-                _isInitilized = true;
-
-                _solarPanelEntity = (IMySolarPanel)Entity;
-                ((Sandbox.ModAPI.IMyTerminalBlock)_solarPanelEntity).CustomNameChanged += _solarPanelEntity_CustomNameChanged;
-            }
-        }
-
-        public override void Close()
-        {
-            if (_isInitilized)
-            {
-                ((Sandbox.ModAPI.IMyTerminalBlock)_solarPanelEntity).CustomNameChanged -= _solarPanelEntity_CustomNameChanged;
-            }
-        }
-
-        public override MyObjectBuilder_EntityBase GetObjectBuilder(bool copy = false)
-        {
-            return _objectBuilder;
-        }
-
-        void _solarPanelEntity_CustomNameChanged(IMyTerminalBlock obj)
-        {
-            if (!_ignoreNameChange)
-            {
-                SetupCustomTrackingProperties();
-            }
-        }
-
-        public override void MarkForClose()
-        {
-        }
-
-        public override void UpdateBeforeSimulation()
-        {
-        }
-
-        public override void UpdateAfterSimulation()
-        {
-        }
-
-        public override void UpdateBeforeSimulation10()
-        {
-        }
-
-        public override void UpdateAfterSimulation10()
-        {
-        }
-
-        public override void UpdateBeforeSimulation100()
-        {
-            var terminalEntity = (IMyTerminalBlock)Entity;
-
-            if (string.IsNullOrEmpty(terminalEntity.CustomName) || !terminalEntity.ShowOnHUD)
-                return;
-
-            try
-            {
-                if (terminalEntity.CustomName.IndexOf("Az:", StringComparison.InvariantCultureIgnoreCase) >= 0
-                    || terminalEntity.CustomName.IndexOf("El:", StringComparison.InvariantCultureIgnoreCase) >= 0)
-                {
-                    var definitionPanelOrientation = new Vector3(0, 0, -1);
-
-                    // Need to rotate the worldmatrix to match the definition of the solar panel.
-                    //Matrix matrix = Entity.WorldMatrix;
-                    //Matrix matrix2 = Matrix.CreateFromDir(matrix.Forward, matrix.Up);
-                    //var fix = Vector3.Normalize(Vector3.Transform(definitionPanelOrientation, matrix.GetOrientation()));
-                    //float num = matrix.Forward.Dot(fix);
-
-                    var ang = GetRotationAngle(Entity.WorldMatrix, Support.GetSunDirection());
-                    //MyAPIGateway.Utilities.ShowMessage("Panel offset", String.Format("{0} {1}", ang.X, ang.Y));
-
-                    _ignoreNameChange = true;
-
-                    var match = Regex.Match(terminalEntity.CustomName, @"(?<A>(.*\s{1,}|^)Az:)(?<B>[+-]?((\d+(\.\d*)?)|(\.\d+)))(?<C>(\s{1,}.*|$))", RegexOptions.IgnoreCase);
-                    if (match.Success)
-                    {
-                        terminalEntity.CustomName = string.Format("{0}{1:0.00}{2}", match.Groups["A"].Value, ang.Y, match.Groups["C"].Value);
-                    }
-
-                    match = Regex.Match(terminalEntity.CustomName, @"(?<A>(.*\s{1,}|^)El:)(?<B>[+-]?((\d+(\.\d*)?)|(\.\d+)))(?<C>(\s{1,}.*|$))", RegexOptions.IgnoreCase);
-                    if (match.Success)
-                    {
-                        terminalEntity.CustomName = string.Format("{0}{1:0.00}{2}", match.Groups["A"].Value, ang.X, match.Groups["C"].Value);
-                    }
-
-                    _ignoreNameChange = false;
-                }
-            }
-            catch (Exception ex)
-            {
-                var message = ex.Message.Replace("\r", " ").Replace("\n", " ");
-                message = message.Substring(0, Math.Min(message.Length, 50));
-                MyAPIGateway.Utilities.ShowMessage("Error", String.Format("{0}", message));
-            }
-        }
-
-        public override void UpdateAfterSimulation100()
-        {
+            _solarPanel = (IMyTerminalBlock)Entity;
+            NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
         }
 
         public override void UpdateOnceBeforeFrame()
         {
-            // Entity CustomName hasn't been populated in the Init, and this is the only oppurtunity to grab the value first time.
-            SetupCustomTrackingProperties();
-        }
-
-        private void SetupCustomTrackingProperties()
-        {
-            if (Entity == null)
+            // Renaming is done by the server only, so clients and server don't fight over the name.
+            if (!MyAPIGateway.Multiplayer.IsServer)
                 return;
 
-            //MyAPIGateway.Utilities.ShowMessage("step", "1");
+            if (_solarPanel == null || _solarPanel.CubeGrid == null || _solarPanel.CubeGrid.Physics == null)
+                return; // Projections and other ghost grids.
 
-            var solarPanelEntity = (IMySolarPanel)Entity;
-            var name = solarPanelEntity.CustomName;
-            if (!string.IsNullOrEmpty(name))
+            NeedsUpdate |= MyEntityUpdateEnum.EACH_100TH_FRAME;
+        }
+
+        public override void UpdateBeforeSimulation100()
+        {
+            var terminalEntity = _solarPanel;
+
+            if (terminalEntity == null || string.IsNullOrEmpty(terminalEntity.CustomName) || !terminalEntity.ShowOnHUD)
+                return;
+
+            var name = terminalEntity.CustomName;
+            if (name.IndexOf("Az:", StringComparison.InvariantCultureIgnoreCase) < 0
+                && name.IndexOf("El:", StringComparison.InvariantCultureIgnoreCase) < 0)
+                return;
+
+            try
             {
-                _autoRotate = Regex.Match(name, @"(\s{1,}|^)/AR(\s{1,}|$)", RegexOptions.IgnoreCase).Success;
+                var ang = GetRotationAngle(Entity.WorldMatrix, Support.GetSunDirection());
+
+                var match = AzimuthPattern.Match(name);
+                if (match.Success)
+                    name = string.Format("{0}{1:0.00}{2}", match.Groups["A"].Value, ang.Y, match.Groups["C"].Value);
+
+                match = ElevationPattern.Match(name);
+                if (match.Success)
+                    name = string.Format("{0}{1:0.00}{2}", match.Groups["A"].Value, ang.X, match.Groups["C"].Value);
+
+                // Only write when something changed, so the name isn't re-synced every update.
+                if (name != terminalEntity.CustomName)
+                    terminalEntity.CustomName = name;
             }
-            else
+            catch (Exception ex)
             {
-                _autoRotate = false;
-            }
-
-            //MyAPIGateway.Utilities.ShowMessage("step", "2");
-            //MyAPIGateway.Utilities.ShowMessage("Name", "Setup executing");
-
-            if (_autoRotate)
-            {
-                var blocks = new List<IMySlimBlock>();
-                ((IMyCubeGrid)Entity.Parent).GetBlocks(blocks, f => f.FatBlock != null
-                    && (f.FatBlock.BlockDefinition.TypeId == typeof(MyObjectBuilder_MotorAdvancedRotor)
-                    || f.FatBlock.BlockDefinition.TypeId == typeof(MyObjectBuilder_MotorRotor)
-                    || f.FatBlock.BlockDefinition.TypeId == typeof(MyObjectBuilder_MotorAdvancedStator)
-                    || f.FatBlock.BlockDefinition.TypeId == typeof(MyObjectBuilder_MotorStator)
-                    || f.FatBlock.BlockDefinition.TypeId == typeof(MyObjectBuilder_MotorBase)));
-
-                //_info = blocks.Count.ToString();
-                //MyAPIGateway.Utilities.ShowMessage("step", "3");
-
-                if (blocks.Count != 1)
-                    return;
-
-                if (blocks[0].FatBlock.BlockDefinition.TypeId == typeof(MyObjectBuilder_MotorAdvancedRotor)
-                    || blocks[0].FatBlock.BlockDefinition.TypeId == typeof(MyObjectBuilder_MotorRotor))
-                {
-                    IMyMotorRotor motorRotor = blocks[0].FatBlock as IMyMotorRotor;
-
-                    if (motorRotor == null || motorRotor.Base == null)
-                        return;
-                    _motorBase2 = (IMyMotorStator)motorRotor;
-                }
-                else
-                {
-                    _motorBase2 = (IMyMotorStator)blocks[0];
-                }
-
-                //MyAPIGateway.Utilities.ShowMessage("step", "4");
-
-                var definition = MyDefinitionManager.Static.GetCubeBlockDefinition(_motorBase2.BlockDefinition);
-                var motorStatorDefinition = definition as MyMotorStatorDefinition;
-
-                if (motorStatorDefinition == null)
-                    return;
+                VRage.Utils.MyLog.Default.WriteLineAndConsole(string.Format("##Mod## midspace.SolarTracker SolarPanelLogic: {0}", ex));
             }
         }
 

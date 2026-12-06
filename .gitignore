@@ -232,3 +232,6 @@ FakesAssemblies/
 
 # Visual Studio 6 workspace options file
 *.opt
+# Build output of SolarTracker.csproj (kept out of the mod folder)
+bin/
+obj/
