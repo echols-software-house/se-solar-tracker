@@ -15,7 +15,22 @@ namespace midspace.SolarTracker
         private static bool _hasBaseSun;
 
         /// <summary>
+        /// Static fields survive between worlds in the same game process, so clear them when a world unloads.
+        /// Otherwise the sun position of the previous world would be reused.
+        /// </summary>
+        public static void Reset()
+        {
+            _calcFrequency = 0;
+            _lastFetch = DateTime.MinValue;
+            _sunDirection = Vector3D.Zero;
+            _baseSunDirection = Vector3.Zero;
+            _sunRotationAxis = Vector3.Zero;
+            _hasBaseSun = false;
+        }
+
+        /// <summary>
         /// Logic is duplicated from VRage.Game.MySunProperties.
+        /// Must be called from the game thread (it reads the world checkpoint on first use).
         /// </summary>
         /// <returns></returns>
         public static Vector3D GetSunDirection()
@@ -41,25 +56,6 @@ namespace midspace.SolarTracker
                     GetBaseSunDirection(out _baseSunDirection, out _sunRotationAxis);
                     _hasBaseSun = true;
                 }
-
-                // The Sun doesn't turn the a Dedicated Server. :(
-                // None of these give anything but a static position on a Server.
-
-                //var environment = MyAPIGateway.Session.GetSector().Environment;
-                //Vector3D sunDirection1;
-                //Vector3D.CreateFromAzimuthAndElevation(environment.SunAzimuth, environment.SunElevation, out sunDirection1);
-                //WriteDebug("SunDirection1", "{0} {1} {2}", sunDirection.X, sunDirection.Y, sunDirection.Z);
-
-                //var ed = ((MyObjectBuilder_EnvironmentDefinition)MyDefinitionManager.Static.EnvironmentDefinition.GetObjectBuilder());
-                //WriteDebug("SunDirection2", "{0} {1} {2}", ed.SunDirection.X, ed.SunDirection.Y, ed.SunDirection.Z);
-
-                //environment = MyAPIGateway.Session.GetWorld().Sector.Environment;
-                //Vector3D.CreateFromAzimuthAndElevation(environment.SunAzimuth, environment.SunElevation, out sunDirection1);
-                //WriteDebug("SunDirection3", "{0} {1} {2}", sunDirection.X, sunDirection.Y, sunDirection.Z);
-
-                //MyAPIGateway.Multiplayer.
-                //MyAPIGateway.Utilities.ConfigDedicated.SessionSettings.
-                //MyAPIGateway.Session.GetCheckpoint("null").;
 
                 if (MyAPIGateway.Session.SessionSettings.EnableSunRotation)
                 {
